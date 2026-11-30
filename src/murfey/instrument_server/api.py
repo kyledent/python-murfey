@@ -35,7 +35,7 @@ rsyncers: dict[str, RSyncer] = {}
 controllers: dict[int, MultigridController] = {}
 controller_lock = Lock()
 data_collection_parameters: dict = {}
-tokens = {}
+tokens: dict[str | int, str] = {}
 
 config = read_config()
 
@@ -88,7 +88,7 @@ def _get_murfey_url() -> str:
     if murfey_server_url.url:
         known_server = murfey_server_url.url
     else:
-        known_server = config["Murfey"].get("server")
+        known_server = config["Murfey"].get("server", "")
     if not known_server:
         exit("Murfey server not set")
     if not known_server.startswith(("http://", "https://")):
