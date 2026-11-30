@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 660" width="1280" height="660" role="img" aria-labelledby="t d">
+<title id="t">Grid details from sample shipping to the microscope</title>
+<desc id="d">Users register grids in SCAUP, which pushes them through Expeye into ISPyB. At the microscope, the Murfey server reads the grids of the visit that have a cassette slot and sends the layout to the instrument server, which writes it to a folder on the microscope side.</desc>
+<defs><marker id="arrow-ink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#191919"/></marker><marker id="arrow-focus" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#257de0"/></marker><marker id="arrow-external" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8f98a5"/></marker><marker id="arrow-line" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#7d8896"/></marker></defs>
+<rect width="1280" height="660" fill="#ffffff"/>
+<text x="30" y="34" font-family="Helvetica, Arial, sans-serif" font-size="19" font-weight="bold" font-style="normal" fill="#191919" text-anchor="start">Grid details from sample shipping to the microscope</text>
+<text x="30" y="56" font-family="Helvetica, Arial, sans-serif" font-size="12.5" font-weight="normal" font-style="normal" fill="#5f6b7a" text-anchor="start">Highlighted: what kyledent/python-murfey changes</text>
+<rect x="16" y="76" width="1248" height="250" rx="10" fill="#f3f5f8" stroke="none" stroke-width="1.2"/>
+<text x="32" y="100" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="bold" font-style="normal" fill="#5f6b7a" text-anchor="start">BEFORE THE SESSION: REGISTERING GRIDS</text>
+<rect x="16" y="342" width="1248" height="260" rx="10" fill="#f3f5f8" stroke="none" stroke-width="1.2"/>
+<text x="32" y="366" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="bold" font-style="normal" fill="#5f6b7a" text-anchor="start">DURING THE SESSION: AT THE MICROSCOPE</text>
+<rect x="30" y="150" width="180" height="90" rx="6" fill="#ffffff" stroke="#7d8896" stroke-width="1.2"/>
+<text x="120.0" y="174" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" font-style="normal" fill="#191919" text-anchor="middle">SCAUP web UI</text>
+<text x="120.0" y="194" font-family="Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" font-style="normal" fill="#5f6b7a" text-anchor="middle">grid form: material, foil,</text>
+<text x="120.0" y="210" font-family="Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" font-style="normal" fill="#5f6b7a" text-anchor="middle">mesh, hole, cassette slot</text>
+<rect x="300" y="150" width="210" height="90" rx="6" fill="#ffffff" stroke="#7d8896" stroke-width="1.2"/>
+<text x="405.0" y="174" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" font-style="normal" fill="#191919" text-anchor="middle">SCAUP backend</text>
+<text x="405.0" y="194" font-family="Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" font-style="normal" fill="#5f6b7a" text-anchor="middle">pushes each shipment</text>
+<text x="405.0" y="210" font-family="Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" font-style="normal" fill="#5f6b7a" text-anchor="middle">to ISPyB</text>
+<rect x="348.2" y="254" width="113.60000000000001" height="22" rx="11" fill="#ffffff" stroke="#7d8896" stroke-width="1.2"/>
+<text x="405" y="269" font-family="Helvetica, Arial, sans-serif" font-size="11.5" font-weight="bold" font-style="normal" fill="#5f6b7a" text-anchor="middle">sends support</text>
+<rect x="640" y="150" width="190" height="90" rx="6" fill="#ffffff" stroke="#8f98a5" stroke-width="1.6" stroke-dasharray="6 4"/>
+<text x="735.0" y="174" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" font-style="normal" fill="#191919" text-anchor="middle">Expeye</text>
+<text x="735.0" y="194" font-family="Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" font-style="normal" fill="#5f6b7a" text-anchor="middle">ISPyB REST API</text>
+<text x="735.0" y="210" font-family="Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" font-style="normal" fill="#5f6b7a" text-anchor="middle">(not public)</text>
+<rect x="656.6" y="254" width="156.8" height="22" rx="11" fill="#ffffff" stroke="#7d8896" stroke-width="1.2"/>
+<text x="735" y="269" font-family="Helvetica, Arial, sans-serif" font-size="11.5" font-weight="bold" font-style="normal" fill="#5f6b7a" text-anchor="middle">must accept support</text>
+<rect x="960" y="140" width="290" height="330" rx="6" fill="#ffffff" stroke="#7d8896" stroke-width="1.2"/>
+<text x="1105.0" y="310.0" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" font-style="normal" fill="#191919" text-anchor="middle">ISPyB</text>
+<text x="985" y="196" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace" font-size="12.5" font-weight="bold" font-style="normal" fill="#191919" text-anchor="start">BLSample</text>
+<text x="1001" y="217" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace" font-size="12.5" font-weight="normal" font-style="normal" fill="#5f6b7a" text-anchor="start">name, location</text>
+<text x="1001" y="238" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace" font-size="12.5" font-weight="normal" font-style="normal" fill="#5f6b7a" text-anchor="start">subLocation = cassette slot</text>
+<text x="1001" y="259" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace" font-size="12.5" font-weight="normal" font-style="normal" fill="#5f6b7a" text-anchor="start">support = grid description</text>
+<text x="1001" y="280" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace" font-size="12.5" font-weight="normal" font-style="normal" fill="#5f6b7a" text-anchor="start"></text>
+<text x="985" y="301" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace" font-size="12.5" font-weight="bold" font-style="normal" fill="#191919" text-anchor="start">Container</text>
+<text x="1001" y="322" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace" font-size="12.5" font-weight="normal" font-style="normal" fill="#5f6b7a" text-anchor="start">sessionId = the visit</text>
+<text x="1001" y="343" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace" font-size="12.5" font-weight="normal" font-style="normal" fill="#5f6b7a" text-anchor="start">parentContainerId = the puck</text>
+<rect x="994.2" y="412" width="221.6" height="22" rx="11" fill="#ffffff" stroke="#7d8896" stroke-width="1.2"/>
+<text x="1105" y="427" font-family="Helvetica, Arial, sans-serif" font-size="11.5" font-weight="bold" font-style="normal" fill="#5f6b7a" text-anchor="middle">support: 50 → 255 characters</text>
+<rect x="30" y="410" width="200" height="160" rx="6" fill="#ffffff" stroke="#7d8896" stroke-width="1.2"/>
+<text x="130.0" y="434" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" font-style="normal" fill="#191919" text-anchor="middle">Microscope-side folder</text>
+<text x="130.0" y="454" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace" font-size="11.5" font-weight="normal" font-style="normal" fill="#5f6b7a" text-anchor="middle">cassette_layout.json</text>
+<text x="130.0" y="470" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace" font-size="11.5" font-weight="normal" font-style="normal" fill="#5f6b7a" text-anchor="middle">cassette_layout.csv</text>
+<text x="130.0" y="486" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace" font-size="11.5" font-weight="normal" font-style="normal" fill="#5f6b7a" text-anchor="middle">cassette_layout_&lt;time&gt;.json</text>
+<text x="130.0" y="502" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace" font-size="11.5" font-weight="normal" font-style="normal" fill="#5f6b7a" text-anchor="middle">cassette_layout_&lt;time&gt;.csv</text>
+<text x="130.0" y="518" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace" font-size="11.5" font-weight="normal" font-style="normal" fill="#5f6b7a" text-anchor="middle">(one pair per change)</text>
+<rect x="320" y="420" width="230" height="110" rx="6" fill="#e8f1fc" stroke="#257de0" stroke-width="2.2"/>
+<text x="435.0" y="444" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" font-style="normal" fill="#191919" text-anchor="middle">Murfey instrument server</text>
+<text x="435.0" y="464" font-family="Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" font-style="normal" fill="#5f6b7a" text-anchor="middle">compares with the current copy</text>
+<text x="435.0" y="480" font-family="Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" font-style="normal" fill="#5f6b7a" text-anchor="middle">writes dated files on change</text>
+<rect x="640" y="420" width="220" height="110" rx="6" fill="#e8f1fc" stroke="#257de0" stroke-width="2.2"/>
+<text x="750.0" y="444" font-family="Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" font-style="normal" fill="#191919" text-anchor="middle">Murfey server</text>
+<text x="750.0" y="464" font-family="Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" font-style="normal" fill="#5f6b7a" text-anchor="middle">export endpoint</text>
+<text x="750.0" y="480" font-family="Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" font-style="normal" fill="#5f6b7a" text-anchor="middle">reads grids with a slot</text>
+<text x="750.0" y="496" font-family="Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" font-style="normal" fill="#5f6b7a" text-anchor="middle">flags shared slots</text>
+<rect x="493.6" y="546" width="192.8" height="22" rx="11" fill="#257de0" stroke="#257de0" stroke-width="1.2"/>
+<text x="590" y="561" font-family="Helvetica, Arial, sans-serif" font-size="11.5" font-weight="bold" font-style="normal" fill="#ffffff" text-anchor="middle">export and dated history</text>
+<polyline points="210,195 298,195" fill="none" stroke="#191919" stroke-width="1.6" marker-end="url(#arrow-ink)"/>
+<text x="254" y="186" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" font-style="normal" fill="#5f6b7a" text-anchor="middle">grid details</text>
+<polyline points="510,195 638,195" fill="none" stroke="#191919" stroke-width="1.6" marker-end="url(#arrow-ink)"/>
+<text x="574" y="176" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" font-style="normal" fill="#5f6b7a" text-anchor="middle">name, location,</text>
+<text x="574" y="189" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" font-style="normal" fill="#5f6b7a" text-anchor="middle">subLocation, support</text>
+<polyline points="830,195 958,195" fill="none" stroke="#8f98a5" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#arrow-external)"/>
+<text x="894" y="176" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" font-style="normal" fill="#5f6b7a" text-anchor="middle">writes</text>
+<text x="894" y="189" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" font-style="normal" fill="#5f6b7a" text-anchor="middle">BLSample rows</text>
+<polyline points="960,450 862,450" fill="none" stroke="#191919" stroke-width="1.6" marker-end="url(#arrow-ink)"/>
+<text x="911" y="431" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" font-style="normal" fill="#5f6b7a" text-anchor="middle">grids with</text>
+<text x="911" y="444" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" font-style="normal" fill="#5f6b7a" text-anchor="middle">a slot</text>
+<polyline points="640,475 552,475" fill="none" stroke="#191919" stroke-width="1.6" marker-end="url(#arrow-ink)"/>
+<text x="596" y="466" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" font-style="normal" fill="#5f6b7a" text-anchor="middle">layout</text>
+<polyline points="320,475 232,475" fill="none" stroke="#191919" stroke-width="1.6" marker-end="url(#arrow-ink)"/>
+<text x="276" y="466" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="normal" font-style="normal" fill="#5f6b7a" text-anchor="middle">writes</text>
+<rect x="32" y="622" width="26" height="16" rx="4" fill="#e8f1fc" stroke="#257de0" stroke-width="2.2"/>
+<text x="66" y="635" font-family="Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" font-style="normal" fill="#5f6b7a" text-anchor="start">changed in kyledent/python-murfey</text>
+<rect x="292" y="622" width="26" height="16" rx="4" fill="#ffffff" stroke="#7d8896" stroke-width="1.2"/>
+<text x="326" y="635" font-family="Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" font-style="normal" fill="#5f6b7a" text-anchor="start">changed in another fork, or unchanged</text>
+<rect x="592" y="622" width="26" height="16" rx="4" fill="#ffffff" stroke="#8f98a5" stroke-width="1.6" stroke-dasharray="6 4"/>
+<text x="626" y="635" font-family="Helvetica, Arial, sans-serif" font-size="11.5" font-weight="normal" font-style="normal" fill="#5f6b7a" text-anchor="start">not public: change requested</text>
+</svg>
