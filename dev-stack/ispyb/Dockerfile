@@ -27,3 +27,7 @@ FROM docker.io/library/mariadb:11.4
 
 COPY --from=schema /initdb/ /docker-entrypoint-initdb.d/
 COPY --chmod=0644 07-users.sh /docker-entrypoint-initdb.d/07-users.sh
+
+# Schema change proposed to the ISPyB collaboration but not yet in a release:
+# BLSample.support widened from 50 to 255 characters to hold the full grid description
+COPY --chmod=0644 proposed/2026_11_30_BLSample_support_length.sql /docker-entrypoint-initdb.d/08-proposed-BLSample_support_length.sql

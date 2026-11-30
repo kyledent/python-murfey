@@ -39,7 +39,8 @@ configuration as well.
 The seeded visit, `cm40001-1` on instrument `m12`, has grids registered the way sample shipping
 (SCAUP) registers them in ISPyB: a puck holding two grid boxes, plus a grid box shipped on its
 own. Six grids have an autoloader cassette slot (`BLSample.subLocation`), one does not, and two
-claim the same slot.
+claim the same slot. Each grid's material, foil, mesh and hole size are in `BLSample.support`,
+for example `Quantifoil gold, Holey carbon, 300 mesh, R 1.2/1.3`.
 
 ```bash
 docker compose run --rm demo
@@ -83,5 +84,8 @@ Remove the test databases afterwards with `docker compose --profile test down`.
   memory.
 - SCAUP itself is not in the stack. It needs an authentication service and Expeye (ISPyB's REST
   API), so its output is seeded straight into the database instead.
+- The ISPyB image applies one schema change that is not yet in a release:
+  `ispyb/proposed/2026_11_30_BLSample_support_length.sql` widens `BLSample.support` from 50 to
+  255 characters, which a full grid description can need. The test databases get it too.
 - No data transfer or processing services run; `data_transfer_enabled` and
   `processing_enabled` are off for the instrument.
