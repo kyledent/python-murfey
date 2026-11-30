@@ -28,7 +28,15 @@ from murfey.util import posix_path, sanitise, sanitise_nonpath, secure_path
 from murfey.util.api import url_path_for
 from murfey.util.client import read_config
 from murfey.util.instrument_models import MultigridWatcherSpec
-from murfey.util.models import CassetteLayoutRequest, File, Token
+from murfey.util.models import (
+    CassetteChanges,
+    CassetteLayout,
+    CassetteLayoutRecord,
+    CassetteLayoutRequest,
+    CassetteMove,
+    File,
+    Token,
+)
 
 logger = getLogger("murfey.instrument_server.api")
 
@@ -739,6 +747,65 @@ def _write_atomically(path: Path, text: str):
     temp_path.replace(path)
 
 
+def _cassette_layout_csv(layout: CassetteLayout) -> str:
+    csv_buffer = io.StringIO()
+    writer = csv.DictWriter(
+        csv_buffer, fieldnames=CASSETTE_LAYOUT_COLUMNS, extrasaction="ignore"
+    )
+    writer.writeheader()
+    for slot in layout.slots:
+        writer.writerow(slot.model_dump())
+    return csv_buffer.getvalue()
+
+
+def _compare_cassette_layouts(
+    previous: CassetteLayout, current: CassetteLayout
+) -> CassetteChanges:
+    before = {slot.sample_id: slot for slot in previous.slots}
+    after = {slot.sample_id: slot for slot in current.slots}
+    changes = CassetteChanges(
+        added=[slot for sample_id, slot in after.items() if sample_id not in before],
+        removed=[slot for sample_id, slot in before.items() if sample_id not in after],
+    )
+    for sample_id, slot in after.items():
+        if sample_id not in before:
+            continue
+        if slot.slot != before[sample_id].slot:
+            changes.moved.append(
+                CassetteMove(
+                    sample_id=sample_id,
+                    sample_name=slot.sample_name,
+                    previous_slot=before[sample_id].slot,
+                    slot=slot.slot,
+                )
+            )
+        elif slot != before[sample_id]:
+            changes.updated.append(slot)
+    return changes
+
+
+def _read_previous_cassette_layout(latest_file: Path) -> CassetteLayoutRecord | None:
+    if not latest_file.exists():
+        return None
+    try:
+        return CassetteLayoutRecord.model_validate_json(latest_file.read_text())
+    except ValueError:
+        logger.warning(
+            f"Could not read the previous cassette layout {str(latest_file)!r}; "
+            "treating this layout as the first"
+        )
+        return None
+
+
+def _unused_stem(directory: Path, stem: str) -> str:
+    # Two different layouts within the same second get numbered suffixes
+    candidate, number = stem, 1
+    while (directory / f"{candidate}.json").exists():
+        number += 1
+        candidate = f"{stem}_{number}"
+    return candidate
+
+
 @router.post("/visits/{visit_name}/sessions/{session_id}/cassette_layout")
 def write_cassette_layout(
     visit_name: str,
@@ -749,6 +816,11 @@ def write_cassette_layout(
     Instrument server endpoint that receives the cassette layout for a visit from the
     backend server, and writes it to the requested directory as JSON (for software)
     and CSV (for people).
+
+    Each layout that differs from the previous one is kept, in files named with the
+    time it was generated, and records what changed. 'cassette_layout.json' and
+    'cassette_layout.csv' always hold the most recent layout. A layout identical to
+    the previous one is not written again.
     """
     # Check for forbidden characters
     if any(c in visit_name for c in ("/", "\\", ":", ";")):
@@ -763,26 +835,51 @@ def write_cassette_layout(
     download_dir = secure_path(cassette_layout_request.download_dir)
     download_dir.mkdir(parents=True, exist_ok=True)
     layout = cassette_layout_request.layout
+    latest_json = download_dir / "cassette_layout.json"
+    latest_csv = download_dir / "cassette_layout.csv"
 
-    json_file = download_dir / "cassette_layout.json"
-    _write_atomically(json_file, layout.model_dump_json(indent=2) + "\n")
+    previous = _read_previous_cassette_layout(latest_json)
+    if (
+        previous is not None
+        and previous.slots == layout.slots
+        and previous.shared_slots == layout.shared_slots
+    ):
+        logger.info(f"Cassette layout in {str(download_dir)!r} is unchanged")
+        return {
+            "success": True,
+            "changed": False,
+            "files": [],
+            "slots": len(layout.slots),
+            "shared_slots": layout.shared_slots,
+        }
 
-    csv_buffer = io.StringIO()
-    writer = csv.DictWriter(
-        csv_buffer, fieldnames=CASSETTE_LAYOUT_COLUMNS, extrasaction="ignore"
+    stem = _unused_stem(
+        download_dir, f"cassette_layout_{layout.generated_at:%Y%m%d_%H%M%S}"
     )
-    writer.writeheader()
-    for slot in layout.slots:
-        writer.writerow(slot.model_dump())
-    csv_file = download_dir / "cassette_layout.csv"
-    _write_atomically(csv_file, csv_buffer.getvalue())
+    record = CassetteLayoutRecord(
+        **layout.model_dump(),
+        file=f"{stem}.json",
+        previous=previous.file if previous else None,
+        changes=_compare_cassette_layouts(previous, layout) if previous else None,
+    )
+    record_json = record.model_dump_json(indent=2) + "\n"
+    record_csv = _cassette_layout_csv(layout)
+
+    json_file = download_dir / f"{stem}.json"
+    csv_file = download_dir / f"{stem}.csv"
+    _write_atomically(json_file, record_json)
+    _write_atomically(csv_file, record_csv)
+    _write_atomically(latest_json, record_json)
+    _write_atomically(latest_csv, record_csv)
 
     logger.info(
-        f"Wrote cassette layout with {len(layout.slots)} grids to {str(download_dir)!r}"
+        f"Wrote cassette layout with {len(layout.slots)} grids to {str(json_file)!r}"
     )
     return {
         "success": True,
+        "changed": True,
         "files": [str(json_file), str(csv_file)],
         "slots": len(layout.slots),
         "shared_slots": layout.shared_slots,
+        "changes": record.changes.model_dump(mode="json") if record.changes else None,
     }

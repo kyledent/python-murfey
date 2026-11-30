@@ -406,41 +406,47 @@ def _example_cassette_layout(visit_name: str) -> dict:
     }
 
 
-def test_write_cassette_layout(tmp_path: Path):
-    session_id = 1
-    visit_name = "cm12345-6"
-    download_dir = tmp_path / "cassette_layouts" / visit_name
-
+def _post_cassette_layout(download_dir: Path, layout: dict, session_id: int = 1):
     client_server = set_up_test_client(session_id=session_id)
     url_path = url_path_for(
         "api.router",
         "write_cassette_layout",
-        visit_name=visit_name,
+        visit_name=layout["visit_name"],
         session_id=session_id,
     )
-    response = client_server.post(
-        url_path,
-        json={
-            "download_dir": str(download_dir),
-            "layout": _example_cassette_layout(visit_name),
-        },
+    return client_server.post(
+        url_path, json={"download_dir": str(download_dir), "layout": layout}
     )
 
-    json_file = download_dir / "cassette_layout.json"
-    csv_file = download_dir / "cassette_layout.csv"
+
+def test_write_cassette_layout(tmp_path: Path):
+    visit_name = "cm12345-6"
+    download_dir = tmp_path / "cassette_layouts" / visit_name
+
+    response = _post_cassette_layout(download_dir, _example_cassette_layout(visit_name))
+
+    json_file = download_dir / "cassette_layout_20261130_120000.json"
+    csv_file = download_dir / "cassette_layout_20261130_120000.csv"
     assert response.status_code == 200
     assert response.json() == {
         "success": True,
+        "changed": True,
         "files": [str(json_file), str(csv_file)],
         "slots": 2,
         "shared_slots": [],
+        "changes": None,
     }
 
     written = json.loads(json_file.read_text())
     assert written["visit_name"] == visit_name
+    assert written["file"] == json_file.name
+    assert written["previous"] is None
     assert [s["slot"] for s in written["slots"]] == [1, 3]
 
-    rows = csv_file.read_text().splitlines()
+    # The undated files hold the same, most recent layout
+    assert (download_dir / "cassette_layout.json").read_text() == json_file.read_text()
+    rows = (download_dir / "cassette_layout.csv").read_text().splitlines()
+    assert rows == csv_file.read_text().splitlines()
     assert rows[0].startswith(
         "slot,sample_name,support,position_in_grid_box,grid_box_code"
     )
@@ -449,6 +455,85 @@ def test_write_cassette_layout(tmp_path: Path):
         '3,apoferritin,"Quantifoil gold, Holey carbon, 300 mesh, R 1.2/1.3",2,GB-07'
     )
     assert not list(download_dir.glob(".*.tmp"))
+
+
+def test_write_cassette_layout_unchanged(tmp_path: Path):
+    visit_name = "cm12345-6"
+    download_dir = tmp_path / visit_name
+    first = _example_cassette_layout(visit_name)
+    _post_cassette_layout(download_dir, first)
+
+    again = {**first, "generated_at": "2026-11-30T12:30:00"}
+    response = _post_cassette_layout(download_dir, again)
+
+    assert response.json()["changed"] is False
+    assert response.json()["files"] == []
+    assert sorted(f.name for f in download_dir.glob("cassette_layout_*")) == [
+        "cassette_layout_20261130_120000.csv",
+        "cassette_layout_20261130_120000.json",
+    ]
+
+
+def test_write_cassette_layout_records_changes(tmp_path: Path):
+    visit_name = "cm12345-6"
+    download_dir = tmp_path / visit_name
+    first = _example_cassette_layout(visit_name)
+    first["slots"].append({"slot": 5, "sample_id": 14, "sample_name": "spare"})
+    _post_cassette_layout(download_dir, first)
+
+    # Ribosome moves to slot 2, apoferritin gains a comment, a new grid takes slot 4,
+    # and the spare grid is gone
+    second = _example_cassette_layout(visit_name)
+    second["generated_at"] = "2026-11-30T14:05:09"
+    second["slots"][0]["slot"] = 2
+    second["slots"][1]["comments"] = "re-clipped"
+    second["slots"].append({"slot": 4, "sample_id": 13, "sample_name": "aldolase"})
+    response = _post_cassette_layout(download_dir, second)
+
+    assert response.json()["changed"] is True
+    changes = response.json()["changes"]
+    assert [s["sample_id"] for s in changes["added"]] == [13]
+    assert [s["sample_id"] for s in changes["removed"]] == [14]
+    assert changes["moved"] == [
+        {"sample_id": 11, "sample_name": "ribosome", "previous_slot": 1, "slot": 2}
+    ]
+    assert [(s["sample_id"], s["comments"]) for s in changes["updated"]] == [
+        (12, "re-clipped")
+    ]
+
+    written = json.loads(
+        (download_dir / "cassette_layout_20261130_140509.json").read_text()
+    )
+    assert written["previous"] == "cassette_layout_20261130_120000.json"
+    assert written["changes"] == changes
+    latest = json.loads((download_dir / "cassette_layout.json").read_text())
+    assert latest["file"] == "cassette_layout_20261130_140509.json"
+    # The first layout is kept as it was
+    assert (
+        json.loads((download_dir / "cassette_layout_20261130_120000.json").read_text())[
+            "slots"
+        ][0]["slot"]
+        == 1
+    )
+
+
+def test_write_cassette_layout_same_second(tmp_path: Path):
+    visit_name = "cm12345-6"
+    download_dir = tmp_path / visit_name
+    first = _example_cassette_layout(visit_name)
+    _post_cassette_layout(download_dir, first)
+
+    second = _example_cassette_layout(visit_name)
+    second["slots"][0]["comments"] = "changed within the same second"
+    response = _post_cassette_layout(download_dir, second)
+
+    assert response.json()["files"][0].endswith(
+        "cassette_layout_20261130_120000_2.json"
+    )
+    written = json.loads(
+        (download_dir / "cassette_layout_20261130_120000_2.json").read_text()
+    )
+    assert written["previous"] == "cassette_layout_20261130_120000.json"
 
 
 def test_write_cassette_layout_rejects_bad_visit_name(tmp_path: Path):
