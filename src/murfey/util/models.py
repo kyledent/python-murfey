@@ -120,6 +120,28 @@ class CassetteLayoutRequest(BaseModel):
     layout: CassetteLayout
 
 
+class CassetteMove(BaseModel):
+    sample_id: int
+    sample_name: str | None = None
+    previous_slot: int
+    slot: int
+
+
+class CassetteChanges(BaseModel):
+    # Differences from the previous layout written for the same visit
+    added: list[CassetteSlot] = []
+    removed: list[CassetteSlot] = []
+    moved: list[CassetteMove] = []
+    updated: list[CassetteSlot] = []  # Same grid and slot, other details changed
+
+
+class CassetteLayoutRecord(CassetteLayout):
+    # Written by the instrument server, one file per change of layout
+    file: str | None = None  # Name of the file this layout was written to
+    previous: str | None = None  # File name of the layout this one replaces
+    changes: CassetteChanges | None = None
+
+
 """
 =======================================================================================
 FIB
