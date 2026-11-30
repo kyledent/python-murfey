@@ -183,11 +183,11 @@ def test_get_cassette_slots(
     )
 
     # Grids: two assigned to slots, one unassigned, one from another visit
-    for container, name, location, slot in (
-        (grid_box, "apoferritin", "2", 3),
-        (loose_grid_box, "ribosome", "1", 1),
-        (grid_box, "spare", "4", None),
-        (other_visit_grid_box, "elsewhere", "1", 2),
+    for container, name, location, slot, support in (
+        (grid_box, "apoferritin", "2", 3, "Quantifoil gold, Holey carbon, 300 mesh"),
+        (loose_grid_box, "ribosome", "1", 1, None),
+        (grid_box, "spare", "4", None, None),
+        (other_visit_grid_box, "elsewhere", "1", 2, None),
     ):
         get_or_create_db_entry(
             session=ispyb_db_session,
@@ -197,6 +197,7 @@ def test_get_cassette_slots(
                 "name": name,
                 "location": location,
                 "subLocation": slot,
+                "support": support,
             },
         )
 
@@ -213,6 +214,8 @@ def test_get_cassette_slots(
         (3, "apoferritin"),
     ]
     assert slots[0].puck_id is None
+    assert slots[0].support is None
+    assert slots[1].support == "Quantifoil gold, Holey carbon, 300 mesh"
     assert slots[1].position_in_grid_box == "2"
     assert slots[1].grid_box_code == "GB-07"
     assert slots[1].puck_id == puck.containerId

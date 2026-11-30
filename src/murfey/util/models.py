@@ -96,6 +96,7 @@ class CassetteSlot(BaseModel):
     slot: int
     sample_id: int
     sample_name: str | None = None
+    support: str | None = None  # Grid material, foil, mesh and hole size
     position_in_grid_box: str | None = None
     grid_box_id: int | None = None
     grid_box_code: str | None = None

@@ -393,6 +393,7 @@ def _example_cassette_layout(visit_name: str) -> dict:
                 "slot": 3,
                 "sample_id": 12,
                 "sample_name": "apoferritin",
+                "support": "Quantifoil gold, Holey carbon, 300 mesh, R 1.2/1.3",
                 "position_in_grid_box": "2",
                 "grid_box_id": 22,
                 "grid_box_code": "GB-07",
@@ -440,8 +441,13 @@ def test_write_cassette_layout(tmp_path: Path):
     assert [s["slot"] for s in written["slots"]] == [1, 3]
 
     rows = csv_file.read_text().splitlines()
-    assert rows[0].startswith("slot,sample_name,position_in_grid_box,grid_box_code")
-    assert rows[2].startswith("3,apoferritin,2,GB-07,PUCK-01,thin ice")
+    assert rows[0].startswith(
+        "slot,sample_name,support,position_in_grid_box,grid_box_code"
+    )
+    assert rows[1].startswith("1,ribosome,,1,,")
+    assert rows[2].startswith(
+        '3,apoferritin,"Quantifoil gold, Holey carbon, 300 mesh, R 1.2/1.3",2,GB-07'
+    )
     assert not list(download_dir.glob(".*.tmp"))
 
 

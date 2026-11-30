@@ -1207,6 +1207,7 @@ def get_cassette_slots(
             slot=sample.subLocation,
             sample_id=sample.blSampleId,
             sample_name=sample.name,
+            support=sample.support,
             position_in_grid_box=sample.location,
             grid_box_id=grid_box.containerId,
             grid_box_code=grid_box.code,

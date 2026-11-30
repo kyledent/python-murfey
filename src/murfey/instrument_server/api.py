@@ -721,6 +721,7 @@ def gather_upstream_tiffs(
 CASSETTE_LAYOUT_COLUMNS = (
     "slot",
     "sample_name",
+    "support",
     "position_in_grid_box",
     "grid_box_code",
     "puck_code",
