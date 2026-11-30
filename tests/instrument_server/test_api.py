@@ -374,3 +374,92 @@ def test_upload_gain_reference(
 
     # Check that the function ran through to completion successfully
     assert response.json() == {"success": True}
+
+
+def _example_cassette_layout(visit_name: str) -> dict:
+    return {
+        "visit_name": visit_name,
+        "instrument_name": "murfey",
+        "generated_at": "2026-11-30T12:00:00",
+        "slots": [
+            {
+                "slot": 1,
+                "sample_id": 11,
+                "sample_name": "ribosome",
+                "position_in_grid_box": "1",
+                "grid_box_id": 21,
+            },
+            {
+                "slot": 3,
+                "sample_id": 12,
+                "sample_name": "apoferritin",
+                "position_in_grid_box": "2",
+                "grid_box_id": 22,
+                "grid_box_code": "GB-07",
+                "puck_id": 31,
+                "puck_code": "PUCK-01",
+                "comments": "thin ice",
+            },
+        ],
+        "shared_slots": [],
+    }
+
+
+def test_write_cassette_layout(tmp_path: Path):
+    session_id = 1
+    visit_name = "cm12345-6"
+    download_dir = tmp_path / "cassette_layouts" / visit_name
+
+    client_server = set_up_test_client(session_id=session_id)
+    url_path = url_path_for(
+        "api.router",
+        "write_cassette_layout",
+        visit_name=visit_name,
+        session_id=session_id,
+    )
+    response = client_server.post(
+        url_path,
+        json={
+            "download_dir": str(download_dir),
+            "layout": _example_cassette_layout(visit_name),
+        },
+    )
+
+    json_file = download_dir / "cassette_layout.json"
+    csv_file = download_dir / "cassette_layout.csv"
+    assert response.status_code == 200
+    assert response.json() == {
+        "success": True,
+        "files": [str(json_file), str(csv_file)],
+        "slots": 2,
+        "shared_slots": [],
+    }
+
+    written = json.loads(json_file.read_text())
+    assert written["visit_name"] == visit_name
+    assert [s["slot"] for s in written["slots"]] == [1, 3]
+
+    rows = csv_file.read_text().splitlines()
+    assert rows[0].startswith("slot,sample_name,position_in_grid_box,grid_box_code")
+    assert rows[2].startswith("3,apoferritin,2,GB-07,PUCK-01,thin ice")
+    assert not list(download_dir.glob(".*.tmp"))
+
+
+def test_write_cassette_layout_rejects_bad_visit_name(tmp_path: Path):
+    session_id = 1
+    client_server = set_up_test_client(session_id=session_id)
+    url_path = url_path_for(
+        "api.router",
+        "write_cassette_layout",
+        visit_name="cm12345-6;rm",
+        session_id=session_id,
+    )
+    response = client_server.post(
+        url_path,
+        json={
+            "download_dir": str(tmp_path / "out"),
+            "layout": _example_cassette_layout("cm12345-6"),
+        },
+    )
+    assert response.json()["success"] is False
+    assert not (tmp_path / "out").exists()

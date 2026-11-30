@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import datetime
 import logging
+from collections import Counter
 from pathlib import Path
 from typing import Annotated, Any, List, Optional
 from urllib.parse import quote
@@ -36,12 +37,18 @@ from murfey.server.api.auth import (
     oauth2_scheme,
     validate_token,
 )
+from murfey.server.ispyb import DB as ispyb_db, get_cassette_slots
 from murfey.server.murfey_db import murfey_db
 from murfey.util import safe_chmod, sanitise, secure_path
 from murfey.util.api import url_path_for
 from murfey.util.config import get_machine_config
 from murfey.util.db import RsyncInstance, Session, SessionProcessingParameters
-from murfey.util.models import File, MultigridWatcherSetup, UpstreamFileRequestInfo
+from murfey.util.models import (
+    CassetteLayout,
+    File,
+    MultigridWatcherSetup,
+    UpstreamFileRequestInfo,
+)
 
 # Create APIRouter class object
 router = APIRouter(
@@ -626,6 +633,97 @@ async def request_upstream_file_download(
                 "upstream_instrument": upstream_file_request.upstream_instrument,
                 "upstream_visit_path": str(upstream_file_request.upstream_visit_path),
                 "search_strings": upstream_file_request.search_strings,
+            },
+        ) as resp:
+            data = await resp.json()
+    return data
+
+
+@router.post("/visits/{visit_name}/sessions/{session_id}/cassette_layout")
+async def export_cassette_layout(
+    visit_name: str,
+    session_id: MurfeySessionID,
+    db=murfey_db,
+    ispyb=ispyb_db,
+):
+    """
+    Looks up which cassette slot each grid registered for the visit has been assigned
+    in ISPyB, and asks the instrument server to write the layout to the folder set by
+    'cassette_layout_directory' in the machine config.
+    """
+    murfey_session = db.exec(select(Session).where(Session.id == session_id)).one()
+    if murfey_session.visit != visit_name:
+        log.error(
+            f"Visit {sanitise(visit_name)} does not belong to session {session_id}"
+        )
+        return {"success": False, "detail": "Visit does not match session"}
+    instrument_name = murfey_session.instrument_name
+    machine_config = get_machine_config(instrument_name=instrument_name)[
+        instrument_name
+    ]
+
+    # Log and return errors if anything needed is missing
+    if not machine_config.cassette_layout_directory:
+        log.error("No cassette layout directory was configured for this instrument")
+        return {
+            "success": False,
+            "detail": "No cassette layout directory configured",
+        }
+    if not machine_config.instrument_server_url:
+        log.error("Couldn't find instrument server URL to post request to")
+        return {
+            "success": False,
+            "detail": "No instrument server URL",
+        }
+    if ispyb is None:
+        log.error("Cannot look up cassette slots without an ISPyB connection")
+        return {
+            "success": False,
+            "detail": "ISPyB is not available",
+        }
+
+    # Look up the grids for this visit; visit names have the form 'cm12345-6'
+    proposal, _, visit_number = visit_name.partition("-")
+    slots = get_cassette_slots(
+        microscope=instrument_name,
+        proposal_code=proposal[:2],
+        proposal_number=proposal[2:],
+        visit_number=visit_number,
+        db=ispyb,
+    )
+    slot_counts = Counter(slot.slot for slot in slots)
+    layout = CassetteLayout(
+        visit_name=visit_name,
+        instrument_name=instrument_name,
+        generated_at=datetime.datetime.now(),
+        slots=slots,
+        shared_slots=sorted(k for k, v in slot_counts.items() if v > 1),
+    )
+    if layout.shared_slots:
+        log.warning(
+            f"Cassette slots {layout.shared_slots} are claimed by more than one "
+            f"sample in visit {sanitise(visit_name)}"
+        )
+
+    # Forward the layout to the instrument server
+    download_dir = str(
+        machine_config.cassette_layout_directory / secure_filename(visit_name)
+    )
+    async with aiohttp.ClientSession() as clientsession:
+        url_path = url_path_for(
+            "api.router",
+            "write_cassette_layout",
+            visit_name=secure_filename(visit_name),
+            session_id=session_id,
+        )
+        async with clientsession.post(
+            f"{machine_config.instrument_server_url}{url_path}",
+            headers={
+                "Authorization": f"Bearer {instrument_server_tokens[session_id]['access_token']}"
+            },
+            json={
+                "download_dir": download_dir,
+                "layout": layout.model_dump(mode="json"),
             },
         ) as resp:
             data = await resp.json()

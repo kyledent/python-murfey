@@ -91,6 +91,34 @@ class UpstreamFileRequestInfo(BaseModel):
     search_strings: list[str] | None = None
 
 
+class CassetteSlot(BaseModel):
+    # One grid in the autoloader cassette, as registered in ISPyB (e.g. by SCAUP)
+    slot: int
+    sample_id: int
+    sample_name: str | None = None
+    position_in_grid_box: str | None = None
+    grid_box_id: int | None = None
+    grid_box_code: str | None = None
+    puck_id: int | None = None
+    puck_code: str | None = None
+    comments: str | None = None
+
+
+class CassetteLayout(BaseModel):
+    # Used to send the cassette layout from the backend server to the instrument server
+    visit_name: str
+    instrument_name: str
+    generated_at: datetime
+    slots: list[CassetteSlot]
+    shared_slots: list[int] = []  # Slots claimed by more than one sample
+
+
+class CassetteLayoutRequest(BaseModel):
+    # Received by the instrument server
+    download_dir: Path
+    layout: CassetteLayout
+
+
 """
 =======================================================================================
 FIB

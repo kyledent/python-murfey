@@ -16,6 +16,7 @@ from ispyb.sqlalchemy import (
     BLSampleImage,
     BLSession,
     BLSubSample,
+    Container,
     DataCollection,
     DataCollectionGroup,
     FoilHole,
@@ -30,7 +31,7 @@ from ispyb.sqlalchemy import (
 )
 from pydantic import BaseModel
 from sqlalchemy import create_engine
-from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.orm import Session, aliased, sessionmaker
 
 import murfey.server.expeye as expeye
 from murfey.util import sanitise
@@ -38,6 +39,7 @@ from murfey.util.config import get_security_config
 from murfey.util.db import colour_columns
 from murfey.util.models import (
     AtlasParameters,
+    CassetteSlot,
     FoilHoleParameters,
     GridSquareParameters,
     SearchMapParameters,
@@ -1163,4 +1165,54 @@ def get_all_ongoing_visits(microscope: str, db: Session | None) -> list[Visit]:
             beamline=microscope,
         )
         for row in query
+    ]
+
+
+def get_cassette_slots(
+    microscope: str,
+    proposal_code: str,
+    proposal_number: str,
+    visit_number: str,
+    db: Session | None,
+) -> list[CassetteSlot]:
+    """
+    Returns the grids registered for a visit that have been assigned a cassette slot.
+
+    Sample shipping (SCAUP) records the cassette slot of each grid in
+    BLSample.subLocation, and links every container it pushes to the visit through
+    Container.sessionId. Grids sit in grid boxes, which may in turn sit in pucks.
+    """
+    if db is None:
+        return []
+    GridBox = aliased(Container)
+    Puck = aliased(Container)
+    rows = (
+        db.query(BLSample, GridBox, Puck)
+        .join(GridBox, BLSample.containerId == GridBox.containerId)
+        .outerjoin(Puck, GridBox.parentContainerId == Puck.containerId)
+        .join(BLSession, GridBox.sessionId == BLSession.sessionId)
+        .join(Proposal, BLSession.proposalId == Proposal.proposalId)
+        .filter(
+            BLSession.beamLineName == microscope,
+            Proposal.proposalCode == proposal_code,
+            Proposal.proposalNumber == proposal_number,
+            BLSession.visit_number == visit_number,
+            BLSample.subLocation.is_not(None),
+        )
+        .order_by(BLSample.subLocation, BLSample.blSampleId)
+        .all()
+    )
+    return [
+        CassetteSlot(
+            slot=sample.subLocation,
+            sample_id=sample.blSampleId,
+            sample_name=sample.name,
+            position_in_grid_box=sample.location,
+            grid_box_id=grid_box.containerId,
+            grid_box_code=grid_box.code,
+            puck_id=puck.containerId if puck else None,
+            puck_code=puck.code if puck else None,
+            comments=sample.comments,
+        )
+        for sample, grid_box, puck in rows
     ]

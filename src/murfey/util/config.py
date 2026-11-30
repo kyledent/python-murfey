@@ -84,6 +84,9 @@ class MachineConfig(BaseModel):  # type: ignore
     upstream_data_search_strings: dict[str, list[str]] = {}  # For glob search
     upstream_data_tiff_locations: list[str] = ["processed"]  # Location of CLEM TIFFs
 
+    # Cassette layout export setup
+    cassette_layout_directory: Optional[Path] = None  # Written by instrument server
+
     # Data processing setup -----------------------------------------------------------
     # General processing setup
     processing_enabled: bool = True

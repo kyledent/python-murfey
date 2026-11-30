@@ -1,11 +1,22 @@
 from unittest import mock
 
-from ispyb.sqlalchemy import BLSession, DataCollectionGroup, Proposal
+from ispyb.sqlalchemy import (
+    BLSample,
+    BLSession,
+    Container,
+    DataCollectionGroup,
+    Proposal,
+)
 from pytest import mark
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from murfey.server.ispyb import TransportManager, get_proposal_id, get_session_id
+from murfey.server.ispyb import (
+    TransportManager,
+    get_cassette_slots,
+    get_proposal_id,
+    get_session_id,
+)
 from tests.conftest import ExampleVisit, get_or_create_db_entry
 
 
@@ -110,3 +121,112 @@ def test_update_data_collection_group(mock_transport, ispyb_db_session: Session)
         lookup_kwargs={"dataCollectionGroupId": 1},
     )
     assert final_dcg_entry.experimentTypeId == 2
+
+
+def test_get_cassette_slots(
+    ispyb_db_session: Session,
+):
+    bl_session = ispyb_db_session.execute(
+        select(BLSession)
+        .join(Proposal)
+        .where(BLSession.proposalId == Proposal.proposalId)
+        .where(BLSession.beamLineName == ExampleVisit.instrument_name)
+        .where(Proposal.proposalCode == ExampleVisit.proposal_code)
+        .where(Proposal.proposalNumber == str(ExampleVisit.proposal_number))
+        .where(BLSession.visit_number == ExampleVisit.visit_number)
+    ).scalar_one()
+    other_bl_session = get_or_create_db_entry(
+        session=ispyb_db_session,
+        table=BLSession,
+        lookup_kwargs={
+            "proposalId": bl_session.proposalId,
+            "beamLineName": ExampleVisit.instrument_name,
+            "visit_number": ExampleVisit.visit_number + 1,
+        },
+    )
+
+    # Containers as pushed by sample shipping: grid boxes inside a puck
+    puck = get_or_create_db_entry(
+        session=ispyb_db_session,
+        table=Container,
+        insert_kwargs={
+            "containerType": "Puck",
+            "code": "PUCK-01",
+            "sessionId": bl_session.sessionId,
+        },
+    )
+    grid_box = get_or_create_db_entry(
+        session=ispyb_db_session,
+        table=Container,
+        insert_kwargs={
+            "containerType": "Grid Box",
+            "code": "GB-07",
+            "sessionId": bl_session.sessionId,
+            "parentContainerId": puck.containerId,
+        },
+    )
+    loose_grid_box = get_or_create_db_entry(
+        session=ispyb_db_session,
+        table=Container,
+        insert_kwargs={
+            "containerType": "Grid Box",
+            "sessionId": bl_session.sessionId,
+        },
+    )
+    other_visit_grid_box = get_or_create_db_entry(
+        session=ispyb_db_session,
+        table=Container,
+        insert_kwargs={
+            "containerType": "Grid Box",
+            "sessionId": other_bl_session.sessionId,
+        },
+    )
+
+    # Grids: two assigned to slots, one unassigned, one from another visit
+    for container, name, location, slot in (
+        (grid_box, "apoferritin", "2", 3),
+        (loose_grid_box, "ribosome", "1", 1),
+        (grid_box, "spare", "4", None),
+        (other_visit_grid_box, "elsewhere", "1", 2),
+    ):
+        get_or_create_db_entry(
+            session=ispyb_db_session,
+            table=BLSample,
+            insert_kwargs={
+                "containerId": container.containerId,
+                "name": name,
+                "location": location,
+                "subLocation": slot,
+            },
+        )
+
+    slots = get_cassette_slots(
+        microscope=ExampleVisit.instrument_name,
+        proposal_code=ExampleVisit.proposal_code,
+        proposal_number=str(ExampleVisit.proposal_number),
+        visit_number=str(ExampleVisit.visit_number),
+        db=ispyb_db_session,
+    )
+
+    assert [(s.slot, s.sample_name) for s in slots] == [
+        (1, "ribosome"),
+        (3, "apoferritin"),
+    ]
+    assert slots[0].puck_id is None
+    assert slots[1].position_in_grid_box == "2"
+    assert slots[1].grid_box_code == "GB-07"
+    assert slots[1].puck_id == puck.containerId
+    assert slots[1].puck_code == "PUCK-01"
+
+
+def test_get_cassette_slots_without_ispyb():
+    assert (
+        get_cassette_slots(
+            microscope=ExampleVisit.instrument_name,
+            proposal_code=ExampleVisit.proposal_code,
+            proposal_number=str(ExampleVisit.proposal_number),
+            visit_number=str(ExampleVisit.visit_number),
+            db=None,
+        )
+        == []
+    )

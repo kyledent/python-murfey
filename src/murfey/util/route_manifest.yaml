@@ -184,6 +184,15 @@ murfey.instrument_server.api.router:
         type: int
     methods:
       - POST
+  - path: /visits/{visit_name}/sessions/{session_id}/cassette_layout
+    function: write_cassette_layout
+    path_params:
+      - name: visit_name
+        type: str
+      - name: session_id
+        type: int
+    methods:
+      - POST
 murfey.server.api.auth.router:
   - path: /auth/token
     function: generate_token
@@ -620,6 +629,15 @@ murfey.server.api.instrument.router:
       - POST
   - path: /instrument_server/visits/{visit_name}/sessions/{session_id}/upstream_file_data_request
     function: request_upstream_file_download
+    path_params:
+      - name: visit_name
+        type: str
+      - name: session_id
+        type: int
+    methods:
+      - POST
+  - path: /instrument_server/visits/{visit_name}/sessions/{session_id}/cassette_layout
+    function: export_cassette_layout
     path_params:
       - name: visit_name
         type: str

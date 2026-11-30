@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import csv
+import io
 import secrets
 import subprocess
 import time
@@ -26,7 +28,7 @@ from murfey.util import posix_path, sanitise, sanitise_nonpath, secure_path
 from murfey.util.api import url_path_for
 from murfey.util.client import read_config
 from murfey.util.instrument_models import MultigridWatcherSpec
-from murfey.util.models import File, Token
+from murfey.util.models import CassetteLayoutRequest, File, Token
 
 logger = getLogger("murfey.instrument_server.api")
 
@@ -714,3 +716,72 @@ def gather_upstream_tiffs(
         with open(upstream_tiff_info.download_dir / tiff_path, "wb") as utiff:
             for chunk in tiff_data.iter_content(chunk_size=32 * 1024**2):
                 utiff.write(chunk)
+
+
+CASSETTE_LAYOUT_COLUMNS = (
+    "slot",
+    "sample_name",
+    "position_in_grid_box",
+    "grid_box_code",
+    "puck_code",
+    "comments",
+    "sample_id",
+    "grid_box_id",
+    "puck_id",
+)
+
+
+def _write_atomically(path: Path, text: str):
+    # Write next to the destination, then rename, so readers never see a partial file
+    temp_path = path.with_name(f".{path.name}.tmp")
+    temp_path.write_text(text, encoding="utf-8", newline="")
+    temp_path.replace(path)
+
+
+@router.post("/visits/{visit_name}/sessions/{session_id}/cassette_layout")
+def write_cassette_layout(
+    visit_name: str,
+    session_id: MurfeySessionID,
+    cassette_layout_request: CassetteLayoutRequest,
+):
+    """
+    Instrument server endpoint that receives the cassette layout for a visit from the
+    backend server, and writes it to the requested directory as JSON (for software)
+    and CSV (for people).
+    """
+    # Check for forbidden characters
+    if any(c in visit_name for c in ("/", "\\", ":", ";")):
+        logger.error(
+            f"Forbidden characters are present in visit name {sanitise(visit_name)}"
+        )
+        return {
+            "success": False,
+            "detail": "Forbidden characters present in visit name",
+        }
+
+    download_dir = secure_path(cassette_layout_request.download_dir)
+    download_dir.mkdir(parents=True, exist_ok=True)
+    layout = cassette_layout_request.layout
+
+    json_file = download_dir / "cassette_layout.json"
+    _write_atomically(json_file, layout.model_dump_json(indent=2) + "\n")
+
+    csv_buffer = io.StringIO()
+    writer = csv.DictWriter(
+        csv_buffer, fieldnames=CASSETTE_LAYOUT_COLUMNS, extrasaction="ignore"
+    )
+    writer.writeheader()
+    for slot in layout.slots:
+        writer.writerow(slot.model_dump())
+    csv_file = download_dir / "cassette_layout.csv"
+    _write_atomically(csv_file, csv_buffer.getvalue())
+
+    logger.info(
+        f"Wrote cassette layout with {len(layout.slots)} grids to {str(download_dir)!r}"
+    )
+    return {
+        "success": True,
+        "files": [str(json_file), str(csv_file)],
+        "slots": len(layout.slots),
+        "shared_slots": layout.shared_slots,
+    }

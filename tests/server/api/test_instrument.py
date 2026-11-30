@@ -307,3 +307,154 @@ def test_request_otf_dir_upload(
     # Check that the status code and returned data are correct
     assert response.status_code == 200
     assert response.json() == json_data
+
+
+def _set_up_cassette_layout_backend(
+    mocker: MockerFixture,
+    session_id: int,
+    instrument_name: str,
+    visit_name: str,
+    machine_config: MagicMock,
+):
+    # Murfey database returns a session for this visit
+    mock_session = MagicMock()
+    mock_session.instrument_name = instrument_name
+    mock_session.visit = visit_name
+    mock_db_session = MagicMock()
+    mock_db_session.exec.return_value.one.return_value = mock_session
+
+    def mock_get_db_session():
+        yield mock_db_session
+
+    mocker.patch(
+        "murfey.server.api.instrument.get_machine_config",
+        return_value={instrument_name: machine_config},
+    )
+    backend_server = set_up_test_backend_client(
+        router,
+        session_id=session_id,
+        instrument_name=instrument_name,
+        mock_db_session=mock_get_db_session,
+    )
+    # Supply a stand-in ISPyB session
+    from murfey.server.ispyb import _get_session
+
+    backend_server.app.dependency_overrides[_get_session] = lambda: MagicMock()
+    return backend_server
+
+
+def test_export_cassette_layout(mocker: MockerFixture):
+    from murfey.util.models import CassetteSlot
+
+    instrument_name = "m12"
+    session_id = 1
+    visit_name = "cm12345-6"
+    instrument_server_url = "https://murfey.instrument-server.test"
+
+    machine_config = MagicMock()
+    machine_config.instrument_server_url = instrument_server_url
+    machine_config.cassette_layout_directory = Path("C:/ProgramData/Murfey/cassette")
+
+    mock_get_slots = mocker.patch(
+        "murfey.server.api.instrument.get_cassette_slots",
+        return_value=[
+            CassetteSlot(slot=1, sample_id=11, sample_name="a"),
+            CassetteSlot(slot=2, sample_id=12, sample_name="b"),
+            CassetteSlot(slot=2, sample_id=13, sample_name="c"),
+        ],
+    )
+    mock_tokens = mocker.patch(
+        "murfey.server.api.instrument.instrument_server_tokens",
+        {session_id: {"access_token": mock.sentinel}},
+    )
+    mock_clientsession, _ = mock_aiohttp_clientsession(
+        mocker, method="post", json_data={"success": True}, status=200
+    )
+    backend_server = _set_up_cassette_layout_backend(
+        mocker, session_id, instrument_name, visit_name, machine_config
+    )
+
+    response = backend_server.post(
+        url_path_for(
+            "api.instrument.router",
+            "export_cassette_layout",
+            visit_name=visit_name,
+            session_id=session_id,
+        )
+    )
+
+    assert response.json() == {"success": True}
+    mock_get_slots.assert_called_once_with(
+        microscope=instrument_name,
+        proposal_code="cm",
+        proposal_number="12345",
+        visit_number="6",
+        db=mock.ANY,
+    )
+    client_url_path = url_path_for(
+        "api.router",
+        "write_cassette_layout",
+        visit_name=visit_name,
+        session_id=session_id,
+    )
+    mock_clientsession.post.assert_called_once()
+    args, kwargs = mock_clientsession.post.call_args
+    assert args == (f"{instrument_server_url}{client_url_path}",)
+    assert kwargs["headers"] == {
+        "Authorization": f"Bearer {mock_tokens[session_id]['access_token']}"
+    }
+    payload = kwargs["json"]
+    assert payload["download_dir"] == str(
+        Path("C:/ProgramData/Murfey/cassette") / visit_name
+    )
+    assert [s["sample_id"] for s in payload["layout"]["slots"]] == [11, 12, 13]
+    assert payload["layout"]["shared_slots"] == [2]
+    assert payload["layout"]["visit_name"] == visit_name
+
+
+def test_export_cassette_layout_needs_directory(mocker: MockerFixture):
+    machine_config = MagicMock()
+    machine_config.instrument_server_url = "https://murfey.instrument-server.test"
+    machine_config.cassette_layout_directory = None
+    mock_get_slots = mocker.patch("murfey.server.api.instrument.get_cassette_slots")
+    backend_server = _set_up_cassette_layout_backend(
+        mocker, 1, "m12", "cm12345-6", machine_config
+    )
+
+    response = backend_server.post(
+        url_path_for(
+            "api.instrument.router",
+            "export_cassette_layout",
+            visit_name="cm12345-6",
+            session_id=1,
+        )
+    )
+
+    assert response.json() == {
+        "success": False,
+        "detail": "No cassette layout directory configured",
+    }
+    mock_get_slots.assert_not_called()
+
+
+def test_export_cassette_layout_rejects_other_visit(mocker: MockerFixture):
+    machine_config = MagicMock()
+    mock_get_slots = mocker.patch("murfey.server.api.instrument.get_cassette_slots")
+    backend_server = _set_up_cassette_layout_backend(
+        mocker, 1, "m12", "cm12345-6", machine_config
+    )
+
+    response = backend_server.post(
+        url_path_for(
+            "api.instrument.router",
+            "export_cassette_layout",
+            visit_name="cm99999-1",
+            session_id=1,
+        )
+    )
+
+    assert response.json() == {
+        "success": False,
+        "detail": "Visit does not match session",
+    }
+    mock_get_slots.assert_not_called()
