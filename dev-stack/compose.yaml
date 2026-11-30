@@ -1,0 +1,232 @@
+# Murfey development stack with an ISPyB database.
+#
+#   docker compose up -d --build              # ISPyB, PostgreSQL, RabbitMQ, Murfey
+#   docker compose run --rm demo              # cassette layout demonstration
+#   docker compose --profile test run --rm tests   # Murfey's test suite, as in CI
+#
+# See README.md for details.
+
+name: murfey-dev
+
+x-murfey-image: &murfey-image
+  image: murfey-dev:latest
+
+x-murfey-environment: &murfey-environment
+  MURFEY_MACHINE_CONFIGURATION: /dev-stack/config/machine_config.yaml
+  MURFEY_SECURITY_CONFIGURATION: /murfey-config/security.yaml
+  MURFEY_CLIENT_CONFIGURATION: /murfey-config/client.cfg
+
+x-demo-login: &demo-login
+  MURFEY_DEMO_USER: ${MURFEY_DEMO_USER:-demo}
+  MURFEY_DEMO_PASSWORD: ${MURFEY_DEMO_PASSWORD:-demo-password}
+
+x-ispyb-healthcheck: &ispyb-healthcheck
+  test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+  interval: 5s
+  timeout: 5s
+  retries: 60
+  start_period: 30s
+
+services:
+  # ISPyB, built from the published schema release and seeded with one visit whose
+  # grids have been registered the way sample shipping (SCAUP) registers them
+  ispyb:
+    build: ./ispyb
+    image: ispyb-dev:latest
+    environment:
+      MARIADB_ROOT_PASSWORD: ${ISPYB_ROOT_PASSWORD:-ispyb_root_password}
+      MARIADB_DATABASE: ispyb
+    volumes:
+      - ./ispyb/seed/demo_visit.sql:/docker-entrypoint-initdb.d/90-demo_visit.sql:ro
+      - ispyb-data:/var/lib/mysql
+    ports:
+      - "127.0.0.1:${ISPYB_PORT:-13306}:3306"
+    healthcheck: *ispyb-healthcheck
+
+  murfey-db:
+    image: docker.io/library/postgres:16
+    environment:
+      POSTGRES_USER: murfey
+      POSTGRES_PASSWORD: ${MURFEY_DB_PASSWORD:-murfey_db_password}
+      POSTGRES_DB: murfey
+    volumes:
+      - murfey-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "murfey", "-d", "murfey"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  rabbitmq:
+    image: docker.io/library/rabbitmq:3.13-management
+    environment:
+      RABBITMQ_DEFAULT_USER: murfey
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-rabbitmq_password}
+    ports:
+      - "127.0.0.1:${RABBITMQ_MANAGEMENT_PORT:-15672}:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 30
+
+  # Writes configuration with fresh secrets and creates Murfey's tables, once
+  murfey-init:
+    <<: *murfey-image
+    build:
+      context: ./murfey
+      additional_contexts:
+        murfey_src: ${MURFEY_SOURCE:-..}
+    command: ["python", "/opt/dev-stack/init_stack.py"]
+    environment:
+      <<: *demo-login
+      POSTGRES_USER: murfey
+      POSTGRES_PASSWORD: ${MURFEY_DB_PASSWORD:-murfey_db_password}
+      POSTGRES_DB: murfey
+      RABBITMQ_DEFAULT_USER: murfey
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-rabbitmq_password}
+    volumes:
+      - murfey-config:/murfey-config
+    depends_on:
+      ispyb:
+        condition: service_healthy
+      murfey-db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  # One worker: tokens for linked instrument servers are held in process memory
+  murfey-server:
+    <<: *murfey-image
+    command:
+      ["murfey.server", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]
+    environment: *murfey-environment
+    volumes:
+      - murfey-config:/murfey-config:ro
+      - ./config:/dev-stack/config:ro
+    ports:
+      - "127.0.0.1:${MURFEY_SERVER_PORT:-8000}:8000"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import socket; socket.create_connection(('localhost', 8000), 2)",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    depends_on:
+      murfey-init:
+        condition: service_completed_successfully
+
+  # Stands in for the instrument server on the microscope side. The layouts it writes
+  # appear on the host under ./out/cassette-layouts
+  instrument-server:
+    <<: *murfey-image
+    command:
+      - murfey.instrument_server
+      - --host
+      - "0.0.0.0"
+      - --port
+      - "8001"
+      - --server
+      - http://murfey-server:8000
+      - --instrument
+      - m12
+    user: "${LOCAL_UID:-1000}:${LOCAL_GID:-1000}"
+    environment:
+      <<: *murfey-environment
+      HOME: /tmp
+    volumes:
+      - murfey-config:/murfey-config:ro
+      - ./config:/dev-stack/config:ro
+      - ./out/cassette-layouts:/cassette-layouts
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import socket; socket.create_connection(('localhost', 8001), 2)",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    depends_on:
+      murfey-server:
+        condition: service_healthy
+
+  demo:
+    <<: *murfey-image
+    profiles: ["demo"]
+    command: ["python", "/opt/dev-stack/demo_cassette_layout.py"]
+    user: "${LOCAL_UID:-1000}:${LOCAL_GID:-1000}"
+    environment:
+      <<: *demo-login
+      HOME: /tmp
+      MURFEY_SERVER_URL: http://murfey-server:8000
+      CASSETTE_LAYOUT_DIR: /cassette-layouts
+    volumes:
+      - ./out/cassette-layouts:/cassette-layouts:ro
+    depends_on:
+      instrument-server:
+        condition: service_healthy
+
+  # Test suite, set up as in .github/workflows/ci.yml. The runner shares the test
+  # database's network namespace because the fixtures expect ISPyB on localhost.
+  ispyb-test:
+    image: ispyb-dev:latest
+    build: ./ispyb
+    profiles: ["test"]
+    environment:
+      MARIADB_ROOT_PASSWORD: ${ISPYB_ROOT_PASSWORD:-ispyb_root_password}
+      MARIADB_DATABASE: ispybtest
+    tmpfs:
+      - /var/lib/mysql
+    healthcheck: *ispyb-healthcheck
+
+  murfey-test-db:
+    image: docker.io/library/postgres:16
+    profiles: ["test"]
+    environment:
+      POSTGRES_USER: psql_user
+      POSTGRES_PASSWORD: psql_pwd
+      POSTGRES_DB: murfey_test_db
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "psql_user", "-d", "murfey_test_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  # Runs against the source tree in MURFEY_SOURCE, which is mounted, not copied
+  tests:
+    <<: *murfey-image
+    profiles: ["test"]
+    network_mode: "service:ispyb-test"
+    user: "${LOCAL_UID:-1000}:${LOCAL_GID:-1000}"
+    working_dir: /work
+    environment:
+      HOME: /tmp
+      PYTHONPATH: /work/src
+      POSTGRES_HOST: murfey-test-db
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: murfey_test_db
+      POSTGRES_USER: psql_user
+      POSTGRES_PASSWORD: psql_pwd
+    command: ["python", "-m", "pytest", "-ra", "-p", "no:cacheprovider"]
+    volumes:
+      - ${MURFEY_SOURCE:-..}:/work
+    depends_on:
+      ispyb-test:
+        condition: service_healthy
+      murfey-test-db:
+        condition: service_healthy
+
+volumes:
+  ispyb-data:
+  murfey-db-data:
+  murfey-config:

@@ -1,0 +1,13 @@
+# Machine configuration for the development stack: a single instrument, 'm12'.
+m12:
+  display_name: Development microscope
+  instrument_name: m12
+  instrument_type: tem
+  instrument_server_url: http://instrument-server:8001
+
+  # Folder on the instrument server's machine where cassette layouts are written
+  cassette_layout_directory: /cassette-layouts
+
+  # Nothing to transfer or process in this stack
+  data_transfer_enabled: false
+  processing_enabled: false
